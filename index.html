@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BBB 24 Live Stream</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+    <!-- HLS.js -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        .error-message {
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            display: none;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>Transmissão Ao Vivo</h1>
+        <p class="subtitle">Stream de alta qualidade via HLS</p>
+
+        <div class="video-wrapper">
+            <video id="video" controls autoplay muted></video>
+        </div>
+
+        <div id="error-display" class="error-message"></div>
+
+        <p class="controls-hint">Caso o vídeo não inicie automaticamente, clique no play.</p>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        // Use the local proxy server we just created
+        const originalUrl = 'https://live-ber-sp-07-04.video.globo.com/j/eyJhbGciOiJSUzUxMiIsImtpZCI6IjEiLCJ0eXAiOiJKV1QifQ.eyJjb3VudHJ5X2NvZGUiOiJCUiIsImRvbWFpbiI6ImxpdmUtYmVyLXNwLTA3LTA0LnZpZGVvLmdsb2JvLmNvbSIsImV4cCI6MTc2OTAzNDA0MSwiaWF0IjoxNzY5MDEyNDQxLCJpc3MiOiJwbGF5YmFjay1hcGktcHJvZC1nY3AiLCJvd25lciI6IjY5NjdmMzBmLTk1NzItNDFlZC04ODJhLWE3Yjk0N2IzMTg4ZCIsInBhdGgiOiIvbGl2ZS9mKGk9MikvYmJiMDEvcGxheWxpc3QubTN1OCJ9.wf3plnGZrVyujkCe0LrIoMSA2jwwWqraOypZTCIIojjfPzFwVfUE-wNFWyS4NtXuA-FV1SAdUQ-mglinRzL7gerllx4BnefMyXzy1qPVaOlIKVH238IyFrfks682xA1NN9OKT5kOLUvl1OM91mVqkn6DPOccBgrAv9fra4rmWIFiX07KDu1Vl5GAmRCLtYdYbMP9AjPiOreRMlKTylNcodK9c6HcAfjgl0tElhFPDFza4etvGH-jELo6waDj1OAwWcI1B86JCLCmhdCTD7I8Xle4WfNP_21YTtw5hvSVDDwYgiEicFge2LJC3bO1aFXMcqYLSiwgXrB-L9K7KjKMYg/live/f(i=2)/bbb01/bbb01-audio_1=96000-video=3442944.m3u8';
+
+        // Point to our local server endpoint (relative path works for both local and prod)
+        // In local, it maps to http://localhost:4000/proxy
+        // In prod, it maps to https://your-site.vercel.app/proxy
+        const videoSrc = `/proxy?url=${encodeURIComponent(originalUrl)}`;
+
+        const errorDisplay = document.getElementById('error-display');
+
+        function showError(msg) {
+            errorDisplay.style.display = 'block';
+            errorDisplay.textContent = 'Erro: ' + msg;
+            console.error(msg);
+        }
+
+        if (Hls.isSupported()) {
+            const hls = new Hls({
+                debug: false,
+                // Add XHR setup if specifically needed, but proxy should handle it
+            });
+            hls.loadSource(videoSrc);
+            hls.attachMedia(video);
+            hls.on(Hls.Events.MANIFEST_PARSED, function () {
+                video.play().catch(e => console.log("Autoplay blocked"));
+            });
+            hls.on(Hls.Events.ERROR, function (event, data) {
+                if (data.fatal) {
+                    switch (data.type) {
+                        case Hls.ErrorTypes.NETWORK_ERROR:
+                            hls.startLoad();
+                            break;
+                        case Hls.ErrorTypes.MEDIA_ERROR:
+                            hls.recoverMediaError();
+                            break;
+                        default:
+                            hls.destroy();
+                            showError("Erro fatal. Verifique se o servidor local está rodando (npm start).");
+                            break;
+                    }
+                }
+            });
+        }
+        else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+            video.src = videoSrc;
+            video.addEventListener('loadedmetadata', function () {
+                video.play();
+            });
+        } else {
+            showError("Seu navegador não suporta a reprodução deste vídeo.");
+        }
+    </script>
+</body>
+
+</html>
